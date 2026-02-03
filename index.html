@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mantenimiento de Máquinas</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%);
+            font-family: 'Inter', sans-serif;
+            color: #E2E8F0;
+        }
+
+        /* Loading & Notification */
+        .loading-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 15, 35, 0.95);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 3000; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .loading-overlay.show { opacity: 1; pointer-events: all; }
+        .loading-spinner {
+            width: 50px; height: 50px;
+            border: 4px solid rgba(245, 158, 11, 0.3);
+            border-top-color: #F59E0B;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .notification {
+            position: fixed; top: 20px; right: 20px;
+            padding: 14px 24px; border-radius: 12px;
+            color: white; font-weight: 500; z-index: 2000;
+            transform: translateX(400px); transition: transform 0.3s;
+        }
+        .notification.show { transform: translateX(0); }
+        .notification.success { background: #10B981; }
+        .notification.error { background: #EF4444; }
+        .notification.info { background: #3B82F6; }
+
+        /* Login */
+        .login-screen {
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+        }
+        .login-container {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 24px; padding: 40px;
+            width: 100%; max-width: 400px; text-align: center;
+        }
+        .login-logo { font-size: 60px; margin-bottom: 16px; }
+        .login-title {
+            font-size: 24px; font-weight: 700;
+            color: #F59E0B; margin-bottom: 8px;
+        }
+        .login-subtitle { color: #64748B; margin-bottom: 32px; font-size: 14px; }
+
+        /* Forms */
+        .form-group { margin-bottom: 16px; text-align: left; }
+        .form-label {
+            display: block; font-size: 12px; font-weight: 600;
+            color: #94A3B8; text-transform: uppercase;
+            letter-spacing: 0.5px; margin-bottom: 8px;
+        }
+        .form-input, .form-select, .form-textarea {
+            width: 100%; padding: 12px 16px; border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.05);
+            color: #E2E8F0; font-size: 15px; font-family: inherit;
+            outline: none; transition: border-color 0.2s;
+        }
+        .form-input:focus, .form-select:focus, .form-textarea:focus { 
+            border-color: #F59E0B; 
+        }
+        .form-select { cursor: pointer; background: rgba(30, 41, 59, 0.95); }
+        .form-textarea { min-height: 80px; resize: vertical; }
+
+        .btn {
+            padding: 12px 24px; border-radius: 10px; border: none;
+            font-size: 14px; font-weight: 600; font-family: inherit;
+            cursor: pointer; transition: all 0.2s;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn-primary { background: #F59E0B; color: #000; }
+        .btn-primary:hover { background: #D97706; transform: translateY(-2px); }
+        .btn-success { background: #10B981; color: white; }
+        .btn-danger { background: #EF4444; color: white; }
+        .btn-secondary { background: rgba(255,255,255,0.1); color: #E2E8F0; }
+        .btn-sm { padding: 8px 14px; font-size: 13px; }
+        .btn-block { width: 100%; justify-content: center; }
+
+        /* App */
+        .app-screen { display: none; min-height: 100vh; }
+        .app-screen.active { display: block; }
+
+        .app-header {
+            background: rgba(15, 15, 35, 0.9);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 16px 20px; position: sticky; top: 0; z-index: 100;
+        }
+        .header-content {
+            max-width: 1400px; margin: 0 auto;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 12px;
+        }
+        .header-brand {
+            display: flex; align-items: center; gap: 12px;
+        }
+        .header-brand span { font-size: 28px; }
+        .header-brand h1 { font-size: 20px; color: #F59E0B; }
+        .header-user {
+            display: flex; align-items: center; gap: 16px;
+        }
+        .user-name { font-size: 14px; color: #94A3B8; }
+
+        /* Navigation */
+        .app-nav {
+            background: rgba(0,0,0,0.2);
+            padding: 12px 20px;
+            display: flex; justify-content: center; gap: 8px;
+            flex-wrap: wrap;
+        }
+        .nav-btn {
+            padding: 10px 20px; border-radius: 8px;
+            background: transparent; border: 1px solid rgba(255,255,255,0.1);
+            color: #94A3B8; font-family: inherit; font-size: 14px;
+            cursor: pointer; transition: all 0.2s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.05); }
+        .nav-btn.active {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: #F59E0B; color: #F59E0B;
+        }
+
+        /* Main */
+        .app-main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Cards */
+        .card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px; padding: 24px; margin-bottom: 20px;
+        }
+        .card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+        }
+        .card-title {
+            font-size: 18px; font-weight: 600;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+        }
+
+        /* Items */
+        .item-card {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px; padding: 16px;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .item-card:hover {
+            background: rgba(245, 158, 11, 0.1);
+            border-color: rgba(245, 158, 11, 0.3);
+        }
+        .item-card.selected {
+            background: rgba(245, 158, 11, 0.15);
+            border-color: #F59E0B;
+        }
+        .item-header {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            margin-bottom: 8px;
+        }
+        .item-icon { font-size: 24px; }
+        .item-actions { display: flex; gap: 6px; }
+        .item-name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+        .item-desc { font-size: 13px; color: #64748B; }
+        .item-badge {
+            display: inline-block; padding: 4px 10px;
+            background: rgba(245, 158, 11, 0.2);
+            color: #F59E0B; border-radius: 20px;
+            font-size: 11px; font-weight: 600;
+            margin-top: 8px;
+        }
+
+        /* Herramientas List */
+        .tools-section {
+            margin-top: 16px; padding-top: 16px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .tools-section h4 {
+            font-size: 14px; color: #F59E0B;
+            margin-bottom: 12px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .tool-list { display: flex; flex-direction: column; gap: 8px; }
+        .tool-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 14px; background: rgba(255,255,255,0.03);
+            border-radius: 8px; font-size: 14px;
+        }
+        .tool-item-left { display: flex; align-items: center; gap: 10px; }
+        .tool-icon {
+            width: 32px; height: 32px; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px;
+        }
+        .tool-icon.herramienta { background: rgba(59, 130, 246, 0.2); }
+        .tool-icon.llave { background: rgba(16, 185, 129, 0.2); }
+        .tool-icon.material { background: rgba(245, 158, 11, 0.2); }
+        .tool-icon.elemento { background: rgba(139, 92, 246, 0.2); }
+
+        /* Consulta Section */
+        .consulta-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .selector-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px; padding: 24px;
+        }
+        .selector-title {
+            font-size: 16px; font-weight: 600;
+            margin-bottom: 16px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .result-card {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(16, 185, 129, 0.1));
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 16px; padding: 24px;
+        }
+        .result-header {
+            text-align: center; margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .result-header h3 { font-size: 20px; color: #F59E0B; margin-bottom: 4px; }
+        .result-header p { font-size: 14px; color: #64748B; }
+
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .tools-category {
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px; padding: 16px;
+        }
+        .tools-category h4 {
+            font-size: 13px; font-weight: 600;
+            margin-bottom: 12px; color: #94A3B8;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .tools-category ul {
+            list-style: none;
+        }
+        .tools-category li {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 14px;
+            display: flex; justify-content: space-between;
+        }
+        .tools-category li:last-child { border-bottom: none; }
+        .tools-category .cantidad {
+            color: #F59E0B; font-weight: 600;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center; padding: 60px 20px;
+            color: #64748B;
+        }
+        .empty-state span { font-size: 48px; display: block; margin-bottom: 16px; }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: flex;
+            align-items: center; justify-content: center;
+            z-index: 2000; opacity: 0; pointer-events: none;
+            transition: opacity 0.3s; padding: 20px;
+        }
+        .modal-overlay.show { opacity: 1; pointer-events: all; }
+        .modal {
+            background: #1a1a2e; border-radius: 20px;
+            padding: 30px; width: 100%; max-width: 500px;
+            max-height: 90vh; overflow-y: auto;
+            transform: scale(0.9); transition: transform 0.3s;
+        }
+        .modal-overlay.show .modal { transform: scale(1); }
+        .modal-title {
+            font-size: 20px; font-weight: 600; margin-bottom: 24px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .modal-actions {
+            display: flex; gap: 12px; margin-top: 24px;
+        }
+        .modal-actions .btn { flex: 1; justify-content: center; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header-content { justify-content: center; }
+            .header-brand h1 { font-size: 16px; }
+            .card-grid { grid-template-columns: 1fr; }
+            .tools-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading-overlay">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <!-- LOGIN -->
+    <div id="login-screen" class="login-screen">
+        <div class="login-container">
+            <div class="login-logo">🔧</div>
+            <h1 class="login-title">Mantenimiento de Máquinas</h1>
+            <p class="login-subtitle">Sistema de gestión de herramientas y materiales</p>
+            <div class="form-group">
+                <label class="form-label">Usuario</label>
+                <input type="text" id="login-user" class="form-input" placeholder="Tu usuario">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Contraseña</label>
+                <input type="password" id="login-pass" class="form-input" placeholder="Tu contraseña">
+            </div>
+            <button class="btn btn-primary btn-block" onclick="login()">Ingresar</button>
+        </div>
+    </div>
+
+    <!-- APP -->
+    <div id="app-screen" class="app-screen">
+        <header class="app-header">
+            <div class="header-content">
+                <div class="header-brand">
+                    <span>🔧</span>
+                    <h1>Mantenimiento de Máquinas</h1>
+                </div>
+                <div class="header-user">
+                    <span class="user-name" id="display-user">Usuario</span>
+                    <button class="btn btn-secondary btn-sm" onclick="logout()">Salir</button>
+                </div>
+            </div>
+        </header>
+
+        <nav class="app-nav">
+            <button class="nav-btn active" data-tab="consulta">🔍 Consultar</button>
+            <button class="nav-btn" data-tab="maquinas">🏭 Máquinas</button>
+            <button class="nav-btn" data-tab="motores">⚙️ Motores</button>
+            <button class="nav-btn" data-tab="herramientas">🛠️ Herramientas</button>
+        </nav>
+
+        <main class="app-main">
+            <!-- TAB: CONSULTA -->
+            <div id="tab-consulta" class="tab-content active">
+                <div class="consulta-container">
+                    <div class="selector-card">
+                        <div class="selector-title">🏭 Seleccionar Máquina</div>
+                        <select id="consulta-maquina" class="form-select" onchange="onMaquinaSelect()">
+                            <option value="">-- Selecciona una máquina --</option>
+                        </select>
+                        
+                        <div class="selector-title" style="margin-top: 24px;">⚙️ Seleccionar Motor</div>
+                        <select id="consulta-motor" class="form-select" onchange="onMotorSelect()">
+                            <option value="">-- Primero selecciona una máquina --</option>
+                        </select>
+                    </div>
+
+                    <div class="result-card">
+                        <div id="consulta-result">
+                            <div class="empty-state">
+                                <span>🔍</span>
+                                <p>Selecciona una máquina y un motor para ver las herramientas necesarias</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: MAQUINAS -->
+            <div id="tab-maquinas" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🏭 Máquinas Registradas</div>
+                        <button class="btn btn-primary btn-sm" onclick="openModal('maquina')">➕ Nueva Máquina</button>
+                    </div>
+                    <div id="maquinas-grid" class="card-grid">
+                        <div class="empty-state">
+                            <span>🏭</span>
+                            <p>No hay máquinas registradas</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: MOTORES -->
+            <div id="tab-motores" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">⚙️ Motores Registrados</div>
+                        <button class="btn btn-primary btn-sm" onclick="openModal('motor')">➕ Nuevo Motor</button>
+                    </div>
+                    <div class="form-group" style="max-width: 300px; margin-bottom: 20px;">
+                        <label class="form-label">Filtrar por máquina</label>
+                        <select id="filtro-maquina" class="form-select" onchange="filterMotores()">
+                            <option value="">Todas las máquinas</option>
+                        </select>
+                    </div>
+                    <div id="motores-grid" class="card-grid">
+                        <div class="empty-state">
+                            <span>⚙️</span>
+                            <p>No hay motores registrados</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: HERRAMIENTAS -->
+            <div id="tab-herramientas" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🛠️ Gestión de Herramientas</div>
+                        <button class="btn btn-primary btn-sm" onclick="openModal('herramienta')">➕ Nueva Herramienta</button>
+                    </div>
+                    <div class="form-group" style="max-width: 300px; margin-bottom: 20px;">
+                        <label class="form-label">Seleccionar Motor</label>
+                        <select id="herr-motor-select" class="form-select" onchange="loadHerramientasForMotor()">
+                            <option value="">-- Selecciona un motor --</option>
+                        </select>
+                    </div>
+                    <div id="herramientas-list">
+                        <div class="empty-state">
+                            <span>🛠️</span>
+                            <p>Selecciona un motor para ver sus herramientas</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL: Nueva Máquina -->
+    <div id="modal-maquina" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-title">🏭 Nueva Máquina</div>
+            <div class="form-group">
+                <label class="form-label">Nombre de la Máquina</label>
+                <input type="text" id="maquina-nombre" class="form-input" placeholder="Ej: Torno CNC, Fresadora...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Descripción (opcional)</label>
+                <textarea id="maquina-desc" class="form-textarea" placeholder="Detalles, ubicación, etc."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal('maquina')">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveMaquina()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Nuevo Motor -->
+    <div id="modal-motor" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-title">⚙️ Nuevo Motor</div>
+            <div class="form-group">
+                <label class="form-label">Máquina</label>
+                <select id="motor-maquina" class="form-select">
+                    <option value="">-- Selecciona una máquina --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Nombre del Motor</label>
+                <input type="text" id="motor-nombre" class="form-input" placeholder="Ej: Motor Principal, Motor de Avance...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Especificaciones (opcional)</label>
+                <textarea id="motor-specs" class="form-textarea" placeholder="Potencia, RPM, voltaje, etc."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal('motor')">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveMotor()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Nueva Herramienta -->
+    <div id="modal-herramienta" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-title">🛠️ Nueva Herramienta / Material</div>
+            <div class="form-group">
+                <label class="form-label">Motor</label>
+                <select id="herr-motor" class="form-select">
+                    <option value="">-- Selecciona un motor --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Tipo</label>
+                <select id="herr-tipo" class="form-select">
+                    <option value="herramienta">🔧 Herramienta</option>
+                    <option value="llave">🔩 Llave Mixta</option>
+                    <option value="material">📦 Material</option>
+                    <option value="elemento">⚡ Elemento</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Nombre</label>
+                <input type="text" id="herr-nombre" class="form-input" placeholder="Ej: Llave 14mm, Grasa, Tornillo M8...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Cantidad</label>
+                <input type="text" id="herr-cantidad" class="form-input" placeholder="Ej: 1, 2, 500ml, 1 bolsa...">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal('herramienta')">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveHerramienta()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynvnzGH__FRvda0IVux-PCqs3Vwb5g1unaDbS-ccLxu3b7R_v-oZSyeD6aW3wgIPBX/exec';
+
+        let currentUser = null;
+        let maquinas = [];
+        let motores = [];
+        let herramientas = [];
+
+        const TOOL_ICONS = {
+            herramienta: '🔧',
+            llave: '🔩',
+            material: '📦',
+            elemento: '⚡'
+        };
+
+        // ==================== HELPERS ====================
+        function showLoading() { document.getElementById('loading').classList.add('show'); }
+        function hideLoading() { document.getElementById('loading').classList.remove('show'); }
+
+        function showNotification(msg, type = 'success') {
+            const n = document.getElementById('notification');
+            n.textContent = msg;
+            n.className = `notification ${type} show`;
+            setTimeout(() => n.classList.remove('show'), 3000);
+        }
+
+        async function apiCall(params) {
+            const url = new URL(SCRIPT_URL);
+            Object.keys(params).forEach(k => url.searchParams.append(k, params[k]));
+            try {
+                const res = await fetch(url.toString());
+                return await res.json();
+            } catch (e) {
+                console.error('API Error:', e);
+                return { success: false, error: e.message };
+            }
+        }
+
+        // ==================== AUTH ====================
+        async function login() {
+            const usuario = document.getElementById('login-user').value;
+            const pass = document.getElementById('login-pass').value;
+            if (!usuario || !pass) return showNotification('Completa todos los campos', 'error');
+
+            showLoading();
+            const res = await apiCall({ action: 'login', usuario, contraseña: pass });
+            hideLoading();
+
+            if (res.success) {
+                currentUser = res.usuario;
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('app-screen').classList.add('active');
+                document.getElementById('display-user').textContent = currentUser;
+                await loadAllData();
+                showNotification(`¡Bienvenido, ${currentUser}!`);
+            } else {
+                showNotification(res.error || 'Error al ingresar', 'error');
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('app-screen').classList.remove('active');
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('login-pass').value = '';
+        }
+
+        // ==================== DATA ====================
+        async function loadAllData() {
+            showLoading();
+            await Promise.all([loadMaquinas(), loadMotores()]);
+            hideLoading();
+        }
+
+        async function loadMaquinas() {
+            const res = await apiCall({ action: 'getMaquinas' });
+            maquinas = res.success ? res.data : [];
+            renderMaquinas();
+            updateMaquinaSelects();
+        }
+
+        async function loadMotores() {
+            const res = await apiCall({ action: 'getAllMotores' });
+            motores = res.success ? res.data : [];
+            renderMotores();
+            updateMotorSelects();
+        }
+
+        async function loadHerramientas(motor_id) {
+            const res = await apiCall({ action: 'getHerramientas', motor_id });
+            return res.success ? res.data : [];
+        }
+
+        // ==================== RENDERS ====================
+        function renderMaquinas() {
+            const container = document.getElementById('maquinas-grid');
+            if (maquinas.length === 0) {
+                container.innerHTML = `<div class="empty-state"><span>🏭</span><p>No hay máquinas registradas</p></div>`;
+                return;
+            }
+            container.innerHTML = maquinas.map(m => {
+                const motorCount = motores.filter(mo => mo.maquina_id === m.id).length;
+                return `
+                    <div class="item-card">
+                        <div class="item-header">
+                            <span class="item-icon">🏭</span>
+                            <div class="item-actions">
+                                <button class="btn btn-danger btn-sm" onclick="deleteMaquina('${m.id}')">🗑️</button>
+                            </div>
+                        </div>
+                        <div class="item-name">${m.nombre}</div>
+                        <div class="item-desc">${m.descripcion || 'Sin descripción'}</div>
+                        <span class="item-badge">${motorCount} motor${motorCount !== 1 ? 'es' : ''}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderMotores(filter = '') {
+            const container = document.getElementById('motores-grid');
+            let filtered = filter ? motores.filter(m => m.maquina_id === filter) : motores;
+            
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="empty-state"><span>⚙️</span><p>No hay motores registrados</p></div>`;
+                return;
+            }
+            
+            container.innerHTML = filtered.map(m => {
+                const maquina = maquinas.find(ma => ma.id === m.maquina_id);
+                return `
+                    <div class="item-card">
+                        <div class="item-header">
+                            <span class="item-icon">⚙️</span>
+                            <div class="item-actions">
+                                <button class="btn btn-danger btn-sm" onclick="deleteMotor('${m.id}')">🗑️</button>
+                            </div>
+                        </div>
+                        <div class="item-name">${m.nombre}</div>
+                        <div class="item-desc">${m.especificaciones || 'Sin especificaciones'}</div>
+                        <span class="item-badge">🏭 ${maquina ? maquina.nombre : 'Desconocida'}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderHerramientas(items) {
+            const container = document.getElementById('herramientas-list');
+            if (items.length === 0) {
+                container.innerHTML = `<div class="empty-state"><span>🛠️</span><p>No hay herramientas registradas para este motor</p></div>`;
+                return;
+            }
+
+            const grouped = {
+                herramienta: items.filter(i => i.tipo === 'herramienta'),
+                llave: items.filter(i => i.tipo === 'llave'),
+                material: items.filter(i => i.tipo === 'material'),
+                elemento: items.filter(i => i.tipo === 'elemento')
+            };
+
+            let html = '<div class="tools-grid">';
+            
+            if (grouped.herramienta.length) {
+                html += `<div class="tools-category">
+                    <h4>🔧 Herramientas</h4>
+                    <ul>${grouped.herramienta.map(i => `
+                        <li>
+                            <span>${i.nombre}</span>
+                            <span class="cantidad">${i.cantidad}</span>
+                            <button class="btn btn-danger btn-sm" onclick="deleteHerramienta('${i.id}')" style="padding:4px 8px;">🗑️</button>
+                        </li>
+                    `).join('')}</ul>
+                </div>`;
+            }
+            
+            if (grouped.llave.length) {
+                html += `<div class="tools-category">
+                    <h4>🔩 Llaves Mixtas</h4>
+                    <ul>${grouped.llave.map(i => `
+                        <li>
+                            <span>${i.nombre}</span>
+                            <span class="cantidad">${i.cantidad}</span>
+                            <button class="btn btn-danger btn-sm" onclick="deleteHerramienta('${i.id}')" style="padding:4px 8px;">🗑️</button>
+                        </li>
+                    `).join('')}</ul>
+                </div>`;
+            }
+            
+            if (grouped.material.length) {
+                html += `<div class="tools-category">
+                    <h4>📦 Materiales</h4>
+                    <ul>${grouped.material.map(i => `
+                        <li>
+                            <span>${i.nombre}</span>
+                            <span class="cantidad">${i.cantidad}</span>
+                            <button class="btn btn-danger btn-sm" onclick="deleteHerramienta('${i.id}')" style="padding:4px 8px;">🗑️</button>
+                        </li>
+                    `).join('')}</ul>
+                </div>`;
+            }
+            
+            if (grouped.elemento.length) {
+                html += `<div class="tools-category">
+                    <h4>⚡ Elementos</h4>
+                    <ul>${grouped.elemento.map(i => `
+                        <li>
+                            <span>${i.nombre}</span>
+                            <span class="cantidad">${i.cantidad}</span>
+                            <button class="btn btn-danger btn-sm" onclick="deleteHerramienta('${i.id}')" style="padding:4px 8px;">🗑️</button>
+                        </li>
+                    `).join('')}</ul>
+                </div>`;
+            }
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        // ==================== SELECTS ====================
+        function updateMaquinaSelects() {
+            const options = `<option value="">-- Selecciona una máquina --</option>` + 
+                maquinas.map(m => `<option value="${m.id}">${m.nombre}</option>`).join('');
+            
+            document.getElementById('consulta-maquina').innerHTML = options;
+            document.getElementById('motor-maquina').innerHTML = options;
+            document.getElementById('filtro-maquina').innerHTML = `<option value="">Todas las máquinas</option>` + 
+                maquinas.map(m => `<option value="${m.id}">${m.nombre}</option>`).join('');
+        }
+
+        function updateMotorSelects() {
+            const options = `<option value="">-- Selecciona un motor --</option>` + 
+                motores.map(m => {
+                    const maq = maquinas.find(ma => ma.id === m.maquina_id);
+                    return `<option value="${m.id}">${m.nombre} (${maq ? maq.nombre : 'N/A'})</option>`;
+                }).join('');
+            
+            document.getElementById('herr-motor').innerHTML = options;
+            document.getElementById('herr-motor-select').innerHTML = options;
+        }
+
+        // ==================== CONSULTA ====================
+        function onMaquinaSelect() {
+            const maquinaId = document.getElementById('consulta-maquina').value;
+            const motorSelect = document.getElementById('consulta-motor');
+            
+            if (!maquinaId) {
+                motorSelect.innerHTML = '<option value="">-- Primero selecciona una máquina --</option>';
+                document.getElementById('consulta-result').innerHTML = `
+                    <div class="empty-state">
+                        <span>🔍</span>
+                        <p>Selecciona una máquina y un motor para ver las herramientas necesarias</p>
+                    </div>`;
+                return;
+            }
+
+            const filtered = motores.filter(m => m.maquina_id === maquinaId);
+            motorSelect.innerHTML = `<option value="">-- Selecciona un motor --</option>` +
+                filtered.map(m => `<option value="${m.id}">${m.nombre}</option>`).join('');
+        }
+
+        async function onMotorSelect() {
+            const motorId = document.getElementById('consulta-motor').value;
+            const resultContainer = document.getElementById('consulta-result');
+            
+            if (!motorId) {
+                resultContainer.innerHTML = `
+                    <div class="empty-state">
+                        <span>🔍</span>
+                        <p>Selecciona un motor para ver las herramientas necesarias</p>
+                    </div>`;
+                return;
+            }
+
+            showLoading();
+            const items = await loadHerramientas(motorId);
+            hideLoading();
+
+            const motor = motores.find(m => m.id === motorId);
+            const maquina = maquinas.find(m => m.id === motor?.maquina_id);
+
+            if (items.length === 0) {
+                resultContainer.innerHTML = `
+                    <div class="result-header">
+                        <h3>${motor?.nombre || 'Motor'}</h3>
+                        <p>${maquina?.nombre || ''}</p>
+                    </div>
+                    <div class="empty-state">
+                        <span>📋</span>
+                        <p>Aún no hay herramientas registradas para este motor</p>
+                    </div>`;
+                return;
+            }
+
+            const grouped = {
+                herramienta: items.filter(i => i.tipo === 'herramienta'),
+                llave: items.filter(i => i.tipo === 'llave'),
+                material: items.filter(i => i.tipo === 'material'),
+                elemento: items.filter(i => i.tipo === 'elemento')
+            };
+
+            let html = `
+                <div class="result-header">
+                    <h3>${motor?.nombre || 'Motor'}</h3>
+                    <p>${maquina?.nombre || ''} • ${motor?.especificaciones || ''}</p>
+                </div>
+                <div class="tools-grid">`;
+
+            if (grouped.herramienta.length) {
+                html += `<div class="tools-category">
+                    <h4>🔧 Herramientas</h4>
+                    <ul>${grouped.herramienta.map(i => `<li><span>${i.nombre}</span><span class="cantidad">${i.cantidad}</span></li>`).join('')}</ul>
+                </div>`;
+            }
+            if (grouped.llave.length) {
+                html += `<div class="tools-category">
+                    <h4>🔩 Llaves Mixtas</h4>
+                    <ul>${grouped.llave.map(i => `<li><span>${i.nombre}</span><span class="cantidad">${i.cantidad}</span></li>`).join('')}</ul>
+                </div>`;
+            }
+            if (grouped.material.length) {
+                html += `<div class="tools-category">
+                    <h4>📦 Materiales</h4>
+                    <ul>${grouped.material.map(i => `<li><span>${i.nombre}</span><span class="cantidad">${i.cantidad}</span></li>`).join('')}</ul>
+                </div>`;
+            }
+            if (grouped.elemento.length) {
+                html += `<div class="tools-category">
+                    <h4>⚡ Elementos</h4>
+                    <ul>${grouped.elemento.map(i => `<li><span>${i.nombre}</span><span class="cantidad">${i.cantidad}</span></li>`).join('')}</ul>
+                </div>`;
+            }
+
+            html += '</div>';
+            resultContainer.innerHTML = html;
+        }
+
+        // ==================== FILTERS ====================
+        function filterMotores() {
+            const filter = document.getElementById('filtro-maquina').value;
+            renderMotores(filter);
+        }
+
+        async function loadHerramientasForMotor() {
+            const motorId = document.getElementById('herr-motor-select').value;
+            if (!motorId) {
+                document.getElementById('herramientas-list').innerHTML = `
+                    <div class="empty-state">
+                        <span>🛠️</span>
+                        <p>Selecciona un motor para ver sus herramientas</p>
+                    </div>`;
+                return;
+            }
+
+            showLoading();
+            const items = await loadHerramientas(motorId);
+            hideLoading();
+            herramientas = items;
+            renderHerramientas(items);
+        }
+
+        // ==================== MODALS ====================
+        function openModal(type) {
+            document.getElementById(`modal-${type}`).classList.add('show');
+        }
+
+        function closeModal(type) {
+            document.getElementById(`modal-${type}`).classList.remove('show');
+        }
+
+        // ==================== SAVE ====================
+        async function saveMaquina() {
+            const nombre = document.getElementById('maquina-nombre').value;
+            const desc = document.getElementById('maquina-desc').value;
+            if (!nombre) return showNotification('Ingresa el nombre', 'error');
+
+            showLoading();
+            const res = await apiCall({ action: 'addMaquina', nombre, descripcion: desc });
+            hideLoading();
+
+            if (res.success) {
+                closeModal('maquina');
+                document.getElementById('maquina-nombre').value = '';
+                document.getElementById('maquina-desc').value = '';
+                await loadAllData();
+                showNotification('Máquina agregada');
+            } else {
+                showNotification(res.error || 'Error', 'error');
+            }
+        }
+
+        async function saveMotor() {
+            const maquina_id = document.getElementById('motor-maquina').value;
+            const nombre = document.getElementById('motor-nombre').value;
+            const specs = document.getElementById('motor-specs').value;
+            if (!maquina_id || !nombre) return showNotification('Completa los campos requeridos', 'error');
+
+            showLoading();
+            const res = await apiCall({ action: 'addMotor', maquina_id, nombre, especificaciones: specs });
+            hideLoading();
+
+            if (res.success) {
+                closeModal('motor');
+                document.getElementById('motor-nombre').value = '';
+                document.getElementById('motor-specs').value = '';
+                await loadAllData();
+                showNotification('Motor agregado');
+            } else {
+                showNotification(res.error || 'Error', 'error');
+            }
+        }
+
+        async function saveHerramienta() {
+            const motor_id = document.getElementById('herr-motor').value;
+            const tipo = document.getElementById('herr-tipo').value;
+            const nombre = document.getElementById('herr-nombre').value;
+            const cantidad = document.getElementById('herr-cantidad').value || '1';
+            if (!motor_id || !nombre) return showNotification('Completa los campos requeridos', 'error');
+
+            showLoading();
+            const res = await apiCall({ action: 'addHerramienta', motor_id, tipo, nombre, cantidad });
+            hideLoading();
+
+            if (res.success) {
+                closeModal('herramienta');
+                document.getElementById('herr-nombre').value = '';
+                document.getElementById('herr-cantidad').value = '';
+                await loadHerramientasForMotor();
+                showNotification('Herramienta agregada');
+            } else {
+                showNotification(res.error || 'Error', 'error');
+            }
+        }
+
+        // ==================== DELETE ====================
+        async function deleteMaquina(id) {
+            if (!confirm('¿Eliminar esta máquina y todos sus motores?')) return;
+            showLoading();
+            const res = await apiCall({ action: 'deleteMaquina', id });
+            hideLoading();
+            if (res.success) { await loadAllData(); showNotification('Máquina eliminada', 'info'); }
+            else showNotification('Error al eliminar', 'error');
+        }
+
+        async function deleteMotor(id) {
+            if (!confirm('¿Eliminar este motor y sus herramientas?')) return;
+            showLoading();
+            const res = await apiCall({ action: 'deleteMotor', id });
+            hideLoading();
+            if (res.success) { await loadAllData(); showNotification('Motor eliminado', 'info'); }
+            else showNotification('Error al eliminar', 'error');
+        }
+
+        async function deleteHerramienta(id) {
+            if (!confirm('¿Eliminar esta herramienta?')) return;
+            showLoading();
+            const res = await apiCall({ action: 'deleteHerramienta', id });
+            hideLoading();
+            if (res.success) { await loadHerramientasForMotor(); showNotification('Eliminado', 'info'); }
+            else showNotification('Error al eliminar', 'error');
+        }
+
+        // ==================== NAVIGATION ====================
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+            });
+        });
+
+        // ==================== INIT ====================
+        document.getElementById('login-pass').addEventListener('keypress', e => {
+            if (e.key === 'Enter') login();
+        });
+    </script>
+</body>
+</html>
